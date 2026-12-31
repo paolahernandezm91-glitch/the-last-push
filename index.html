@@ -108,10 +108,12 @@
           <div class="bg-base/80 border border-white/5 rounded-2xl px-4 py-2 text-center">
             <div class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Día activo</div>
             <div class="text-lg font-black text-white">S<span id="statCurWeek">1</span>·D<span id="statCurDay">1</span></div>
-          </div>
         </div>
       </div>
     </header>
+
+    <!-- TARJETA RETO DIARIO ABDOMEN 10 MIN (JOUSFIT) -->
+    <section id="absChallengeBar" class="bg-surface border border-pink-500/25 rounded-3xl p-4 sm:p-5 mb-4 shadow-xl"></section>
 
     <!-- SELECTOR DE SEMANA -->
     <section class="mb-4">
@@ -963,151 +965,151 @@
       const n = name.toLowerCase();
       if (/high knees|escalón|step/.test(n)) return 'cardio';
       if (/plancha|plank|hollow|crunch|rollout|russian|scissors|superman|encogimiento|elevación de piernas|bicicleta|v up/.test(n)) return 'core';
-      if (/peso muerto|puente|hip thrust|good morning|patada|abductor|aductor|femoral/.test(n)) return 'bisagra';
-      if (/sentadilla|desplante|prensa|extensión de cuádriceps|pantorrilla|gemelo/.test(n)) return 'pierna';
-      if (/remo|jalón|pull up|pull over|curl|martillo|predicador|spider|monkey/.test(n)) return 'jalon';
-      return 'empuje';
-    }
-
-    function openRefModal(exerciseName) {
-      const key = detectPattern(exerciseName);
-      const meta = PATTERN_META[key];
-      const encodedGoogle = encodeURIComponent(`ejercicio ${exerciseName}`);
-      const encodedYoutube = encodeURIComponent(`como hacer ${exerciseName} tecnica`);
-
-      const badgeEl = document.getElementById('refModalBadge');
-      badgeEl.className = `inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider border mb-1.5 ${meta.badgeClass}`;
-      badgeEl.textContent = `${meta.icon} ${meta.label}`;
-
-      document.getElementById('refModalTitle').textContent = exerciseName;
-      document.getElementById('refModalSvg').innerHTML = meta.svg;
-      document.getElementById('refModalTips').innerHTML = meta.tips.map(t => `
-        <div class="flex items-start gap-2">
-          <span class="text-accent font-black">•</span>
-          <span><strong class="text-white">${t.k}:</strong> ${t.v}</span>
-        </div>
+          <button onclick="startTimerPreset(${weekData.restSec}, 'Descanso', true)" class="shrink-0 px-3 py-1.5 rounded-xl bg-surfaceLight hover:bg-accent hover:text-base text-gray-200 text-xs font-bold border border-white/5 transition active:scale-95">
+          ${p.label}
+        </button>
       `).join('');
-
-      document.getElementById('refModalGoogle').href = `https://www.google.com/search?tbm=isch&q=${encodedGoogle}`;
-      document.getElementById('refModalYoutube').href = `https://www.youtube.com/results?search_query=${encodedYoutube}`;
-
-      const modal = document.getElementById('refModal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    function closeRefModal() {
-      const modal = document.getElementById('refModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
+      container.innerHTML += `
+        <button onclick="startTimerPreset(600, 'Abs 10 min', true)" class="shrink-0 px-3 py-1.5 rounded-xl bg-pink-500/20 hover:bg-pink-500 hover:text-white text-pink-200 text-xs font-bold border border-pink-500/30 transition active:scale-95">
+          🔥 Abs 10m
+        </button>
+      `;
     }
 
     /**
      * =========================================================
-     * TEMPORIZADOR INTEGRADO (Tone.js)
+     * RETO DIARIO ABDOMEN 10 MIN (JOUSFIT PDF)
      * =========================================================
      */
-    let timerSeconds = 90;
-    let timerInitial = 90;
-    let timerInterval = null;
-    let timerRunning = false;
+    const ABS_DAYS_LABELS = { 1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes' };
 
-    function formatTime(sec) {
-      const m = Math.floor(sec / 60);
-      const s = sec % 60;
-      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    const ABS_RECIPES = [
+      { name: 'Omelette de claras con espinaca y champiñones', cat: 'Desayuno', kcal: '289 kcal', prot: '37g P' },
+      { name: 'Overnight oats de chocolate y frutos rojos', cat: 'Desayuno', kcal: '343 kcal', prot: '25g P' },
+      { name: 'Hotcakes de plátano y proteína', cat: 'Desayuno', kcal: '307 kcal', prot: '28g P' },
+      { name: 'Bowl de pollo al limón con quinoa', cat: 'Comida', kcal: '362 kcal', prot: '37g P' },
+      { name: 'Tacos de pescado con pico de gallo', cat: 'Comida', kcal: '367 kcal', prot: '38g P' },
+      { name: 'Picadillo fit con camote', cat: 'Comida', kcal: '318 kcal', prot: '29g P' },
+      { name: 'Ensalada fresca de atún con garbanzo', cat: 'Cena', kcal: '302 kcal', prot: '36g P' },
+      { name: 'Salmón al horno con espárragos', cat: 'Cena', kcal: '303 kcal', prot: '27g P' },
+      { name: 'Tostadas horneadas de pollo deshebrado', cat: 'Cena', kcal: '364 kcal', prot: '42g P' },
+      { name: 'Mousse de chocolate con proteína', cat: 'Postre', kcal: '176 kcal', prot: '29g P' }
+    ];
+
+    function getAbsKey(w, d) {
+      return `${w}-${d}`;
     }
 
-    function playTimerBeep() {
-      try {
-        if (typeof Tone !== 'undefined') {
-          const synth = new Tone.Synth({
-            oscillator: { type: 'sine' },
-            envelope: { attack: 0.02, decay: 0.25, sustain: 0.1, release: 0.4 }
-          }).toDestination();
-          synth.triggerAttackRelease('A5', '0.25');
-          setTimeout(() => synth.triggerAttackRelease('C6', '0.35'), 220);
-        }
-      } catch (e) {
-        // Silencioso si el navegador bloquea audio
-      }
+    function toggleAbsDone(w, d) {
+      const key = getAbsKey(w, d);
+      if (!state.absCompleted) state.absCompleted = {};
+      state.absCompleted[key] = !state.absCompleted[key];
+      saveState();
+      renderAbsChallengeBar();
+      showToast(state.absCompleted[key] ? '🔥 ¡Abs 10 min completado!' : 'Abs 10 min desmarcado');
     }
 
-    function updateTimerUI() {
-      document.getElementById('timerDisplay').textContent = formatTime(timerSeconds);
-      const playIcon = document.getElementById('timerIconPlay');
-      const pauseIcon = document.getElementById('timerIconPause');
-      if (timerRunning) {
-        playIcon.classList.add('hidden');
-        pauseIcon.classList.remove('hidden');
-      } else {
-        playIcon.classList.remove('hidden');
-        pauseIcon.classList.add('hidden');
-      }
-    }
-
-    function startTimerPreset(sec, label = 'Descanso', autoStart = true) {
-      clearInterval(timerInterval);
-      timerRunning = false;
-      timerInitial = sec;
-      timerSeconds = sec;
-      document.getElementById('timerLabel').textContent = label;
-      if (autoStart) {
-        toggleTimer();
-      } else {
-        updateTimerUI();
-      }
-    }
-
-    function toggleTimer() {
-      if (timerRunning) {
-        clearInterval(timerInterval);
-        timerRunning = false;
-        document.getElementById('timerLabel').textContent = 'En pausa';
-        updateTimerUI();
-      } else {
-        if (timerSeconds <= 0) timerSeconds = timerInitial;
-        timerRunning = true;
-        updateTimerUI();
-        timerInterval = setInterval(() => {
-          timerSeconds--;
-          if (timerSeconds <= 0) {
-            timerSeconds = 0;
-            clearInterval(timerInterval);
-            timerRunning = false;
-            document.getElementById('timerLabel').textContent = '¡Tiempo cumplido!';
-            updateTimerUI();
-            playTimerBeep();
-            showToast('⏰ ¡Tiempo cumplido!');
-          } else {
-            updateTimerUI();
-          }
-        }, 1000);
-      }
-    }
-
-    function renderTimerPresets() {
-      const container = document.getElementById('timerPresets');
-      const mode = getSelectedMode(state.currentWeek, Math.min(state.currentDay, 5));
-      const weekData = PROGRAM_DATA[state.currentWeek][mode];
-      const presets = [
-        { sec: weekData.isoSec, label: `Iso ${weekData.isoSec}s`, tag: 'Isométrico' },
-        { sec: weekData.restSec, label: `Desc ${weekData.restSec}s`, tag: 'Descanso' },
-        { sec: 60, label: '60s', tag: 'Descanso 60s' },
-        { sec: 90, label: '90s', tag: 'Descanso 90s' }
-      ];
-      // Evitar duplicados
-      const seen = new Set();
-      const unique = presets.filter(p => {
-        if (seen.has(p.sec)) return false;
-        seen.add(p.sec);
-        return true;
-      });
-      container.innerHTML = unique.map(p => `
-        <button onclick="startTimerPreset(${p.sec}, '${p.tag}', true)" class="shrink-0 px-3 py-1.5 rounded-xl bg-surfaceLight hover:bg-accent hover:text-base text-gray-200 text-xs font-bold border border-white/5 transition active:scale-95">
-          ${p.label}
-        </button>
+    function openAbsGuideModal() {
+      const recipesHtml = ABS_RECIPES.map(r => `
+        <div class="flex items-center justify-between gap-2 bg-base/80 border border-white/5 rounded-xl px-3 py-2 text-xs">
+          <div class="min-w-0">
+            <div class="font-bold text-white truncate">${r.name}</div>
+            <div class="text-[10px] text-gray-400">${r.cat}</div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-extrabold text-pink-300">${r.kcal}</div>
+            <div class="text-[10px] text-emerald-300">${r.prot}</div>
+          </div>
+        </div>
       `).join('');
+
+      openModal({
+        badge: 'JOUSFIT • 10 min Abs',
+        title: 'Guía rápida: Respiración, Mitos y Recetas',
+        message: `
+          <div class="space-y-3 text-left text-xs text-gray-200 max-h-[60vh] overflow-y-auto pr-1">
+            <div class="bg-base/80 border border-white/5 rounded-2xl p-3">
+              <div class="font-extrabold text-pink-300 mb-1">1. Regla de oro al entrenar</div>
+              <p>Exhala en el esfuerzo, inhala al regresar. Haz 3–4 respiraciones diafragmáticas antes de darle play.</p>
+            </div>
+            <div class="bg-base/80 border border-white/5 rounded-2xl p-3">
+              <div class="font-extrabold text-accent mb-1">2. Plato ideal & mitos</div>
+              <p>½ verduras, ¼ proteína, ¼ carbohidratos de calidad + grasa saludable. La inflamación vespertina no es grasa; prioriza agua y 7–9h de sueño.</p>
+            </div>
+            <div>
+              <div class="font-extrabold text-white mb-1.5">3. Mini recetario del ebook</div>
+              <div class="space-y-1.5">${recipesHtml}</div>
+            </div>
+          </div>
+        `,
+        actions: [
+          {
+            label: 'Iniciar 10:00',
+            className: 'px-4 py-2 rounded-xl bg-pink-500 text-white text-xs font-black hover:bg-pink-600',
+            onClick: () => startTimerPreset(600, 'Abs 10 min', true)
+          },
+          {
+            label: 'Cerrar',
+            className: 'px-4 py-2 rounded-xl bg-surfaceLight text-gray-300 text-xs font-bold hover:bg-white/10'
+          }
+        ]
+      });
+    }
+
+    function renderAbsChallengeBar() {
+      const el = document.getElementById('absChallengeBar');
+      if (!el) return;
+      if (!state.absCompleted) state.absCompleted = {};
+
+      const w = state.currentWeek;
+      const d = state.currentDay;
+      const isTrainDay = d <= 5;
+      const dayLabel = ABS_DAYS_LABELS[d] || 'Descanso activo';
+      const key = getAbsKey(w, d);
+      const isDone = !!state.absCompleted[key];
+
+      let totalAbsDone = 0;
+      for (let wk = 1; wk <= 4; wk++) {
+        for (let dy = 1; dy <= 5; dy++) {
+          if (state.absCompleted[getAbsKey(wk, dy)]) totalAbsDone++;
+        }
+      }
+
+      el.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-pink-500/15 border border-pink-500/30 flex items-center justify-center text-xl shrink-0">🔥</div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-black uppercase tracking-wider text-pink-300">Reto Diario Abdomen 10 min</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-base text-gray-300 border border-white/10">${totalAbsDone}/20 días</span>
+              </div>
+              <p class="text-xs sm:text-sm text-gray-200 mt-0.5">
+                ${isTrainDay
+                  ? `Semana ${w} • <strong>${dayLabel}</strong> — Clase guiada de 10 min (tapete + respiración diafragmática).`
+                  : 'Día de descanso activo: opcional 10 min de respiración o movilidad suave.'}
+              </p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button onclick="openAbsGuideModal()" class="px-3 py-2 rounded-xl bg-surfaceLight hover:bg-white/10 text-gray-200 text-xs font-bold border border-white/10 transition">
+              Guía &amp; Recetas
+            </button>
+            <button onclick="startTimerPreset(600, 'Abs 10 min', true)" class="px-3 py-2 rounded-xl bg-pink-500/20 hover:bg-pink-500/30 text-pink-200 text-xs font-bold border border-pink-500/30 transition">
+              ⏱ 10:00
+            </button>
+            ${isTrainDay ? `
+              <button onclick="toggleAbsDone(${w}, ${d})" class="px-3.5 py-2 rounded-xl text-xs font-black transition active:scale-95 ${
+                isDone
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                  : 'bg-pink-500 text-white hover:bg-pink-600 shadow-lg shadow-pink-500/20'
+              }">
+                ${isDone ? '✓ Abs hecho' : 'Marcar Abs'}
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      `;
     }
 
     /**
@@ -1397,6 +1399,7 @@
 
     function renderAll() {
       updateHeaderStats();
+      renderAbsChallengeBar();
       renderWeekSelector();
       renderDaySelector();
       renderTimerPresets();
