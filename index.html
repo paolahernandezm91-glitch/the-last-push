@@ -1,0 +1,1553 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Last Push — Tracker Diario</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- Tone.js para alerta sonora suave del temporizador (sin URLs externas) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            base: '#0f1115',
+            surface: '#181b22',
+            surfaceLight: '#222630',
+            accent: '#facc15',
+            accentDark: '#eab308',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0f1115;
+      color: #f3f4f6;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Custom scrollbar sutil */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f1115; }
+    ::-webkit-scrollbar-thumb { background: #2d3342; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #facc15; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes popIn {
+      0% { transform: scale(0.95); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.25s ease-out; }
+  </style>
+</head>
+<body class="min-h-screen bg-base text-gray-100 pb-36 selection:bg-accent selection:text-base">
+
+  <!-- Contenedor principal -->
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-5 sm:pt-7">
+
+    <!-- HEADER / PROGRESO GENERAL -->
+    <header class="bg-surface border border-white/5 rounded-3xl p-5 sm:p-6 shadow-2xl mb-5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2 mb-1">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-accent/15 text-accent border border-accent/25">
+              Reto 4 Semanas
+            </span>
+            <span class="text-xs text-gray-400 font-medium">Pérdida de peso • Cadencia diaria</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">
+            THE LAST <span class="text-accent">PUSH</span>
+          </h1>
+          <p class="text-xs sm:text-sm text-gray-400 mt-0.5">Tracker Diario Interactivo — Casa &amp; Gym</p>
+        </div>
+
+        <!-- Botones de utilidad -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnGoToday" class="px-3.5 py-2 rounded-xl bg-accent text-base text-xs sm:text-sm font-bold hover:bg-accentDark transition active:scale-95 flex items-center gap-1.5 shadow-lg shadow-accent/10">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            Ir a hoy / Siguiente
+          </button>
+          <button id="btnExport" class="px-3 py-2 rounded-xl bg-surfaceLight text-gray-200 text-xs font-semibold hover:bg-white/10 border border-white/10 transition active:scale-95 flex items-center gap-1.5" title="Exportar respaldo en JSON">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            JSON
+          </button>
+          <button id="btnReset" class="px-3 py-2 rounded-xl bg-red-500/10 text-red-400 text-xs font-semibold hover:bg-red-500/20 border border-red-500/20 transition active:scale-95" title="Reiniciar progreso">
+            Reiniciar
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra de progreso + Stats -->
+      <div class="mt-5 pt-4 border-t border-white/5 grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+        <div class="sm:col-span-2">
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <span class="font-semibold text-gray-300">Progreso general del reto</span>
+            <span class="font-bold text-accent"><span id="statCompleted">0</span> / 20 sesiones (<span id="statPercent">0</span>%)</span>
+          </div>
+          <div class="w-full h-3 bg-base rounded-full overflow-hidden border border-white/5">
+            <div id="progressBar" class="h-full bg-gradient-to-r from-yellow-500 to-accent rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="flex items-center justify-between sm:justify-end gap-4">
+          <div class="bg-base/80 border border-white/5 rounded-2xl px-4 py-2 text-center">
+            <div class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Racha actual</div>
+            <div class="text-lg font-black text-white flex items-center justify-center gap-1">
+              <span class="text-accent">🔥</span> <span id="statStreak">0</span>
+            </div>
+          </div>
+          <div class="bg-base/80 border border-white/5 rounded-2xl px-4 py-2 text-center">
+            <div class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Día activo</div>
+            <div class="text-lg font-black text-white">S<span id="statCurWeek">1</span>·D<span id="statCurDay">1</span></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- SELECTOR DE SEMANA -->
+    <section class="mb-4">
+      <div class="grid grid-cols-4 gap-2" id="weekSelector"></div>
+    </section>
+
+    <!-- SELECTOR DE DÍAS (1-7) -->
+    <section class="mb-5">
+      <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1" id="daySelector"></div>
+    </section>
+
+    <!-- RECORDATORIO PRINCIPAL -->
+    <div class="bg-accent/10 border border-accent/25 rounded-2xl px-4 py-3 mb-5 flex items-start gap-3">
+      <svg class="w-5 h-5 text-accent shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      <p class="text-xs sm:text-sm text-yellow-100/90 leading-relaxed">
+        <strong>Recordatorio:</strong> En ejercicios unilaterales, completa las repeticiones indicadas por lado. Prioriza la técnica y el control.
+      </p>
+    </div>
+
+    <!-- CONTENIDO PRINCIPAL (RENDERIZADO POR JS) -->
+    <main id="mainContent"></main>
+
+  </div>
+
+  <!-- BARRA FLOTANTE DEL TEMPORIZADOR -->
+  <div class="fixed bottom-0 inset-x-0 z-40 px-3 pb-3 sm:px-6 sm:pb-4 pointer-events-none">
+    <div class="max-w-5xl mx-auto pointer-events-auto bg-surface/95 backdrop-blur-md border border-white/10 rounded-3xl p-3 sm:p-4 shadow-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center justify-between sm:justify-start gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-base border border-white/5 flex items-center justify-center text-accent font-mono text-lg font-black shrink-0" id="timerDisplay">01:30</div>
+          <div>
+            <div class="text-[11px] uppercase tracking-wider font-extrabold text-accent" id="timerLabel">Temporizador listo</div>
+            <div class="text-[11px] text-gray-400">Descanso / Isométricos</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 sm:ml-2">
+          <button id="timerToggleBtn" class="w-10 h-10 rounded-xl bg-accent text-base hover:bg-accentDark flex items-center justify-center transition active:scale-95 shadow-lg shadow-accent/15" aria-label="Iniciar o pausar temporizador">
+            <svg id="timerIconPlay" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="timerIconPause" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+          </button>
+          <button id="timerResetBtn" class="w-10 h-10 rounded-xl bg-surfaceLight text-gray-300 hover:text-white hover:bg-white/10 border border-white/5 flex items-center justify-center transition active:scale-95" aria-label="Reiniciar temporizador">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar" id="timerPresets"></div>
+    </div>
+  </div>
+
+  <!-- MODAL GENÉRICO (CONFIRMACIÓN / SESIÓN COMPLETADA) -->
+  <div id="customModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
+    <div class="bg-surface border border-white/10 rounded-3xl max-w-md w-full p-6 shadow-2xl animate-pop">
+      <span id="modalBadge" class="inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-accent/15 text-accent border border-accent/25 mb-2">Aviso</span>
+      <h3 id="modalTitle" class="text-xl font-black text-white mb-2">Título</h3>
+      <p id="modalMessage" class="text-sm text-gray-300 leading-relaxed mb-5">Mensaje</p>
+      <div id="modalActions" class="flex flex-wrap justify-end gap-2"></div>
+    </div>
+  </div>
+
+  <!-- MODAL DE REFERENCIA VISUAL DEL EJERCICIO -->
+  <div id="refModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4" onclick="if(event.target===this) closeRefModal()">
+    <div class="bg-surface border border-white/10 rounded-3xl max-w-md w-full shadow-2xl overflow-hidden animate-pop">
+      <div class="flex items-start justify-between gap-3 p-5 pb-3 border-b border-white/5">
+        <div>
+          <span id="refModalBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-accent/15 text-accent border border-accent/25 mb-1.5">
+            Patrón
+          </span>
+          <h3 id="refModalTitle" class="text-lg font-extrabold text-white leading-snug">Ejercicio</h3>
+        </div>
+        <button onclick="closeRefModal()" class="w-9 h-9 rounded-xl bg-surfaceLight text-gray-300 hover:text-white hover:bg-white/10 flex items-center justify-center transition shrink-0" aria-label="Cerrar">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <!-- Guía visual SVG -->
+        <div id="refModalSvg" class="w-full h-40 bg-base rounded-2xl border border-white/5 flex items-center justify-center p-4"></div>
+
+        <!-- Tips clave de técnica -->
+        <div class="bg-base/70 border border-white/5 rounded-2xl p-4 space-y-2.5">
+          <div class="text-[11px] uppercase tracking-wider font-extrabold text-accent">Tips clave de técnica</div>
+          <div id="refModalTips" class="space-y-2 text-xs sm:text-sm text-gray-200 leading-relaxed"></div>
+        </div>
+
+        <!-- Enlaces externos seguros -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+          <a id="refModalGoogle" href="#" target="_blank" rel="noopener noreferrer"
+             class="px-4 py-3 rounded-2xl bg-surfaceLight hover:bg-white/10 text-white text-xs font-bold border border-white/10 flex items-center justify-center gap-2 transition active:scale-95">
+            <svg class="w-4 h-4 text-accent shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+            Buscar imagen en Google
+          </a>
+          <a id="refModalYoutube" href="#" target="_blank" rel="noopener noreferrer"
+             class="px-4 py-3 rounded-2xl bg-accent hover:bg-accentDark text-base text-xs font-black flex items-center justify-center gap-2 transition active:scale-95 shadow-lg shadow-accent/15">
+            <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+            Ver video en YouTube
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST SUAVE -->
+  <div id="toast" class="fixed top-5 right-5 z-50 hidden">
+    <div class="bg-surface border border-accent/40 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-sm font-semibold animate-pop">
+      <span class="w-2 h-2 rounded-full bg-accent"></span>
+      <span id="toastText">Guardado</span>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================
+     * DATOS EXACTOS DE AMBOS PDFs (CASA Y GYM - 4 SEMANAS)
+     * =========================================================
+     */
+    const PROGRAM_DATA = {
+      1: {
+        casa: {
+          theme: "Tomar la decisión",
+          level: "Semana 1",
+          series: 3,
+          reps: 15,
+          restLabel: "90s",
+          restSec: 90,
+          isoSec: 20,
+          days: {
+            1: {
+              title: "Cuerpo Completo + Empuje",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Lagartijas abiertas", "Sentadilla sumo + sentadilla cerrada"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Desplante caminando", "Push up con toque de hombro"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Sentadilla con elevación de gemelos", "Patada de tríceps con mancuerna o liga"] },
+                { name: "Core", type: "core", exercises: ["Encogimiento de rodillas en el piso", "Planchas 20 segundos"] }
+              ]
+            },
+            2: {
+              title: "Espalda + Bíceps + Core",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Remo con mancuerna agarre prono", "Curl martillo con mancuerna"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Remo horizontal con liga", "Curl con mancuerna agarre supino"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Pull over con ligas", "Curl de bíceps alternado"] },
+                { name: "Core", type: "core", exercises: ["Superman", "Russian twists"] }
+              ]
+            },
+            3: {
+              title: "Pierna + Glúteos",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Peso muerto con ligas o mancuernas", "Sentadilla sumo con pulsaciones"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Desplantes fijos con mancuernas", "Puente con extensión de pierna"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Desplante lateral alternado", "Patada posterior en 4"] },
+                { name: "Core", type: "core", exercises: ["Scissors", "Hollow hold 20 segundos"] }
+              ]
+            },
+            4: {
+              title: "Hombros + Cuerpo Completo + Core",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Press militar agarre neutro", "Sentadilla con elevación de gemelos"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Elevación lateral isolateral", "Desplante caminando"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Elevación frontal", "Lagartijas inclinadas sobre escalón o banco"] },
+                { name: "Core", type: "core", exercises: ["Bicicleta + V up crunch", "Plank alt hold 20 segundos"] }
+              ]
+            },
+            5: {
+              title: "Pierna + Acondicionamiento",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Sentadilla sumo + sentadilla cerrada", "Peso muerto con ligas de resistencia"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Desplante lateral", "Puentes con aperturas"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Escalón alto", "Sentadilla sumo con pulsaciones"] },
+                { name: "Core", type: "core", exercises: ["High knees", "Plancha lateral con toque"] }
+              ]
+            }
+          }
+        },
+        gym: {
+          theme: "Construye tu base",
+          level: "Inicial",
+          series: 3,
+          reps: 15,
+          restLabel: "90s",
+          restSec: 90,
+          isoSec: 20,
+          days: {
+            1: {
+              title: "Tren Inferior Metabólico",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Sentadilla hack", "Extensión de cuádriceps en máquina"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Prensa pies juntos profunda", "Desplantes caminando con barra"] },
+                { name: "Triserie 1", type: "triserie", exercises: ["Sentadilla en smith", "Elevación de pantorrillas en máquina", "Aductor en máquina"] },
+                { name: "Core", type: "core", exercises: ["Crunch en máquina", "Hollow hold (20s)"] }
+              ]
+            },
+            2: {
+              title: "Empuje Superior",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Bench press inclinado con barra", "Extensión de tríceps con cuerda en polea"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Press de pecho inclinado con mancuernas", "Extensión de tríceps con barra"] },
+                { name: "Triserie 1", type: "triserie", exercises: ["Pec fly con poleas", "Copa a dos manos con mancuerna", "Extensión de tríceps en polea, agarre prono"] },
+                { name: "Core", type: "core", exercises: ["Rollout", "Crunch con cuerda hincado en el piso"] }
+              ]
+            },
+            3: {
+              title: "Espalda + Core",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Jalón abierto al pecho con barra", "Remo sentado con agarre v"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Remo inclinado barra prono", "Pull ups en máquina cerrado"] },
+                { name: "Triserie 1", type: "triserie", exercises: ["Pull over con polea", "Curl predicador dos manos en máquina", "Curl bíceps agarre martillo con mancuerna simultáneo"] },
+                { name: "Core", type: "core", exercises: ["Elevación de piernas colgando", "Russian twists"] }
+              ]
+            },
+            4: {
+              title: "Glúteo + Femoral",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Peso muerto rumano con mancuernas", "Curl femoral acostado en máquina"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Good mornings con barra", "Curl femoral sentado en máquina"] },
+                { name: "Triserie 1", type: "triserie", exercises: ["Hip thrust/puente", "Sentadilla Hack", "Abductor en máquina"] },
+                { name: "Core", type: "core", exercises: ["Crunch lateral con cuerda en polea", "Hollow hold (20s)"] }
+              ]
+            },
+            5: {
+              title: "Cuerpo Completo Metabólico",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Sentadilla hack", "Bench press inclinado con barra"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Remo sentado con barra agarre prono en polea", "Peso muerto rumano con mancuernas"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Prensa isolateral pie alto", "Press de pecho inclinado con mancuernas"] },
+                { name: "Triserie 1", type: "triserie", exercises: ["Desplantes caminando con barra", "Extensión de tríceps con cuerda en polea", "Curl bíceps agarre martillo con mancuerna simultáneo"] },
+                { name: "Core", type: "core", exercises: ["Rollout", "Crunch en máquina"] }
+              ]
+            }
+          }
+        }
+      },
+      2: {
+        casa: {
+          theme: "Sostener el impulso",
+          level: "Semana 2",
+          series: 3,
+          reps: 12,
+          restLabel: "75s",
+          restSec: 75,
+          isoSec: 30,
+          days: {
+            1: {
+              title: "Cuerpo Completo + Empuje",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Lagartijas inclinadas sobre escalón o banco", "Desplante caminando"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Press de pecho agarre neutro isolateral con mancuerna", "Sentadilla con elevación de gemelos"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Diamond push ups", "Sentadilla sumo con pulsaciones"] },
+                { name: "Core", type: "core", exercises: ["Encogimiento de rodillas en el piso", "Hollow hold 30 segundos"] }
+              ]
+            },
+            2: {
+              title: "Espalda + Bíceps + Core",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Remo con mancuernas agarre supino", "Curl de bíceps alternado"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Jalón hincado con ligas", "Curl martillo con mancuerna"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Remo aislado a una mano", "Curl de bíceps concentrado"] },
+                { name: "Core", type: "core", exercises: ["Superman", "Planchas 30 segundos"] }
+              ]
+            },
+            3: {
+              title: "Pierna + Glúteos",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Peso muerto", "Desplante lateral alternado"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Peso muerto rumano una pierna", "Puente con rodilla al pecho"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Sentadilla sumo con pulsaciones", "Patada lateral de rodillas"] },
+                { name: "Core", type: "core", exercises: ["Russian twists", "Scissors"] }
+              ]
+            },
+            4: {
+              title: "Hombros + Cuerpo Completo + Core",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Press de Arnold isolateral con mancuerna", "Sentadilla sumo + sentadilla cerrada"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Elevación lateral + frontal", "Lagartijas abiertas"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Remo vertical isolateral", "Desplante caminando"] },
+                { name: "Core", type: "core", exercises: ["Bicicleta + V up crunch", "Hollow hold 30 segundos"] }
+              ]
+            },
+            5: {
+              title: "Pierna + Acondicionamiento",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Sentadilla sumo + sentadilla cerrada", "Desplante lateral"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Peso muerto con ligas de resistencia", "Escalón alto"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Desplante caminando", "Sentadilla con elevación de gemelos"] },
+                { name: "Core", type: "core", exercises: ["High knees", "Plank alt hold 30 segundos"] }
+              ]
+            }
+          }
+        },
+        gym: {
+          theme: "Aumenta el ritmo",
+          level: "Intermedio",
+          series: 3,
+          reps: 12,
+          restLabel: "75s",
+          restSec: 75,
+          isoSec: 30,
+          days: {
+            1: {
+              title: "Tren Inferior Metabólico",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Sentadilla en smith", "Extensión de cuádriceps en máquina"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Prensa isolateral pie alto", "Desplantes alternado en smith"] },
+                { name: "Triserie 1", type: "triserie", exercises: ["Sentadilla hack", "Elevación de pantorrillas en máquina", "Aductor en máquina"] },
+                { name: "Core", type: "core", exercises: ["Crunch con cuerda hincado en el piso", "Elevación de piernas colgando"] }
+              ]
+            },
+            2: {
+              title: "Empuje Superior",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Press de pecho inclinado con mancuernas", "Extensión de tríceps en polea, agarre prono"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Bench press inclinado con barra", "Copa a dos manos con mancuerna"] },
+                { name: "Triserie 1", type: "triserie", exercises: ["Cross over con polea a 3 tiempos", "Extensión de tríceps con cuerda en polea", "Fondos en barras paralelas"] },
+                { name: "Core", type: "core", exercises: ["Rollout", "Crunch en máquina"] }
+              ]
+            },
+            3: {
+              title: "Espalda + Core",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Jalón frontal con agarre v", "Remo sentado con barra agarre prono en polea"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Pull ups en máquina abierto", "Remo horizontal en polea, una mano"] },
+                { name: "Triserie 1", type: "triserie", exercises: ["Pull over con polea", "Curl concentrado con mancuernas", "Spider curl con mancuerna"] },
+                { name: "Core", type: "core", exercises: ["Crunch lateral con cuerda en polea", "Russian twists"] }
+              ]
+            },
+            4: {
+              title: "Glúteo + Femoral",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Peso muerto rumano con mancuernas", "Curl femoral sentado en máquina"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Good mornings con barra", "Curl femoral acostado en máquina"] },
+                { name: "Triserie 1", type: "triserie", exercises: ["Hip thrust/puente", "Abductor en máquina", "Aductor en máquina"] },
+                { name: "Core", type: "core", exercises: ["Elevación de piernas colgando", "Hollow hold (30s)"] }
+              ]
+            },
+            5: {
+              title: "Cuerpo Completo Metabólico",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Prensa pies juntos profunda", "Press de pecho inclinado con mancuernas"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Jalón abierto al pecho con barra", "Peso muerto rumano con mancuernas"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Sentadilla en smith", "Remo sentado con agarre v"] },
+                { name: "Triserie 1", type: "triserie", exercises: ["Desplantes caminando con barra", "Extensión de tríceps con barra", "Curl predicador dos manos en máquina"] },
+                { name: "Core", type: "core", exercises: ["Crunch en máquina", "Rollout"] }
+              ]
+            }
+          }
+        }
+      },
+      3: {
+        casa: {
+          theme: "Mantener la dirección",
+          level: "Semana 3",
+          series: 4,
+          reps: 10,
+          restLabel: "60s",
+          restSec: 60,
+          isoSec: 40,
+          days: {
+            1: {
+              title: "Cuerpo Completo + Empuje",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Lagartijas abiertas", "Desplantes fijos con mancuernas"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Push up con elevación de mano lateral", "Sentadilla sumo + sentadilla cerrada"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Push up con toque de hombro", "Sentadilla con elevación de gemelos"] },
+                { name: "Core", type: "core", exercises: ["Bicicleta + V up crunch", "Hollow hold 40 segundos"] }
+              ]
+            },
+            2: {
+              title: "Espalda + Bíceps + Core",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Remo a dos manos con liga o mancuerna", "Curl abierto + curl cerrado"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Jalón hincado con ligas", "Curl de bíceps cuerpo inclinado"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Remo con mancuerna agarre prono", "Martillos alternados"] },
+                { name: "Core", type: "core", exercises: ["Planchas tocando hombros", "Encogimiento de rodillas en el piso"] }
+              ]
+            },
+            3: {
+              title: "Pierna + Glúteos",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Peso muerto con piernas abiertas puntas hacia afuera", "Desplante caminando"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Peso muerto rumano una pierna", "Puentes con aperturas"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Patada posterior en 4", "Abductor lateral"] },
+                { name: "Core", type: "core", exercises: ["Scissors", "Hollow hold 40 segundos"] }
+              ]
+            },
+            4: {
+              title: "Hombros + Cuerpo Completo + Core",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Press militar isolateral", "Sentadilla sumo con pulsaciones"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Elevación lateral isolateral con isometría", "Lagartijas inclinadas sobre escalón o banco"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Elevación frontal isolateral", "Desplante lateral alternado"] },
+                { name: "Core", type: "core", exercises: ["Plancha alta con toques al hombro", "Russian twists"] }
+              ]
+            },
+            5: {
+              title: "Pierna + Acondicionamiento",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Sentadilla sumo + sentadilla cerrada", "Peso muerto con ligas o mancuernas"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Desplante caminando", "Sentadilla sumo con pulsaciones"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Escalón alto", "Puente con extensión de pierna"] },
+                { name: "Core", type: "core", exercises: ["High knees", "Bicicleta + V up crunch"] }
+              ]
+            }
+          }
+        },
+        gym: {
+          theme: "Eleva la exigencia",
+          level: "Avanzado",
+          series: 4,
+          reps: 10,
+          restLabel: "40s",
+          restSec: 40,
+          isoSec: 40,
+          days: {
+            1: {
+              title: "Tren Inferior Metabólico",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Sentadilla hack", "Extensión de cuádriceps en máquina"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Prensa pies juntos profunda", "Desplante de rodilla al frente en smith"] },
+                { name: "Triserie 1", type: "triserie", exercises: ["Sentadilla en smith", "Elevación de pantorrillas en máquina", "Aductor en máquina"] },
+                { name: "Core", type: "core", exercises: ["Elevación de piernas colgando", "Hollow hold (40s)"] }
+              ]
+            },
+            2: {
+              title: "Empuje Superior",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Bench press inclinado con barra", "Extensión de tríceps con cuerda en polea"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Press de pecho inclinado con mancuernas", "Press francés"] },
+                { name: "Triserie 1", type: "triserie", exercises: ["Pec fly con poleas", "Extensión de tríceps con barra", "Copa a dos manos con mancuerna"] },
+                { name: "Core", type: "core", exercises: ["Rollout", "Crunch lateral con cuerda en polea"] }
+              ]
+            },
+            3: {
+              title: "Espalda + Core",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Pull ups en máquina cerrado", "Remo sentado con agarre v"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Remo inclinado barra prono", "Jalón frontal con agarre v"] },
+                { name: "Triserie 1", type: "triserie", exercises: ["Pull over con polea", "Monkey curl con barra en polea", "Curl predicador dos manos en máquina"] },
+                { name: "Core", type: "core", exercises: ["Crunch con cuerda hincado en el piso", "Russian twists"] }
+              ]
+            },
+            4: {
+              title: "Glúteo + Femoral",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Peso muerto rumano con mancuernas", "Curl femoral acostado en máquina"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Good mornings con barra", "Curl femoral sentado en máquina"] },
+                { name: "Triserie 1", type: "triserie", exercises: ["Hip thrust/puente", "Abductor en máquina", "Aductor en máquina"] },
+                { name: "Core", type: "core", exercises: ["Crunch en máquina", "Elevación de piernas colgando"] }
+              ]
+            },
+            5: {
+              title: "Cuerpo Completo Metabólico",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Sentadilla hack", "Bench press inclinado con barra"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Remo sentado con barra agarre prono en polea", "Prensa isolateral pie alto"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Peso muerto rumano con mancuernas", "Press de pecho inclinado con mancuernas"] },
+                { name: "Triserie 1", type: "triserie", exercises: ["Desplantes alternado en smith", "Extensión de tríceps con cuerda en polea", "Curl bíceps agarre martillo con mancuerna simultáneo"] },
+                { name: "Core", type: "core", exercises: ["Rollout", "Hollow hold (40s)"] }
+              ]
+            }
+          }
+        }
+      },
+      4: {
+        casa: {
+          theme: "Cerrar fuerte",
+          level: "Semana 4",
+          series: 4,
+          reps: 8,
+          restLabel: "60-90s",
+          restSec: 75,
+          isoSec: 45,
+          days: {
+            1: {
+              title: "Cuerpo Completo + Empuje",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Diamond push ups", "Sentadilla sumo + sentadilla cerrada"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Press de pecho agarre neutro isolateral con mancuerna", "Desplante caminando"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Lagartijas inclinadas sobre escalón o banco", "Sentadilla con elevación de gemelos"] },
+                { name: "Core", type: "core", exercises: ["Rollout", "Hollow hold 45 segundos"] }
+              ]
+            },
+            2: {
+              title: "Espalda + Bíceps + Core",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Remo isolateral con mancuerna agarre prono", "Curl de bíceps isolateral"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Remo horizontal con liga", "Curl de arrastre"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Pull over con ligas", "Martillos + cruzado isometría"] },
+                { name: "Core", type: "core", exercises: ["Superman", "Planchas 45 segundos"] }
+              ]
+            },
+            3: {
+              title: "Pierna + Glúteos",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Peso muerto con ligas o mancuernas", "Desplante lateral alternado"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Peso muerto isolateral con mancuerna", "Puentes una pierna alternado"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Patada lateral de rodillas", "Puente con extensión de pierna"] },
+                { name: "Core", type: "core", exercises: ["Bicicleta + V up crunch", "Hollow hold 45 segundos"] }
+              ]
+            },
+            4: {
+              title: "Hombros + Cuerpo Completo + Core",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Press de Arnold", "Sentadilla sumo + sentadilla cerrada"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Elevación lateral isolateral con isometría", "Lagartijas abiertas"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Elevación frontal + remo vertical", "Desplante caminando"] },
+                { name: "Core", type: "core", exercises: ["Plancha alta con toques al hombro", "Crunch con giro + pies en alto"] }
+              ]
+            },
+            5: {
+              title: "Pierna + Acondicionamiento",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Sentadilla sumo + sentadilla cerrada", "Peso muerto con ligas de resistencia"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Desplante lateral alternado", "Sentadilla sumo con pulsaciones"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Escalón alto", "Sentadilla con elevación de gemelos"] },
+                { name: "Core", type: "core", exercises: ["High knees", "Russian twists"] }
+              ]
+            }
+          }
+        },
+        gym: {
+          theme: "Cierra con todo",
+          level: "Nivel Pro",
+          series: 4,
+          reps: 8,
+          restLabel: "30s",
+          restSec: 30,
+          isoSec: 45,
+          days: {
+            1: {
+              title: "Tren Inferior Metabólico",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Sentadilla hack", "Extensión de cuádriceps en máquina"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Prensa isolateral pie alto", "Desplantes caminando con barra"] },
+                { name: "Triserie 1", type: "triserie", exercises: ["Sentadilla en smith", "Elevación de pantorrillas en máquina", "Aductor en máquina"] },
+                { name: "Core", type: "core", exercises: ["Crunch en máquina", "Elevación de piernas colgando"] }
+              ]
+            },
+            2: {
+              title: "Empuje Superior",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Press de pecho inclinado con mancuernas", "Extensión de tríceps con barra"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Bench press inclinado con barra", "Extensión de tríceps con cuerda en polea"] },
+                { name: "Triserie 1", type: "triserie", exercises: ["Cross over con polea a 3 tiempos", "Copa a dos manos con mancuerna", "Fondos en barras paralelas"] },
+                { name: "Core", type: "core", exercises: ["Rollout", "Hollow hold (45s)"] }
+              ]
+            },
+            3: {
+              title: "Espalda + Core",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Jalón abierto al pecho con barra", "Remo sentado con barra agarre prono en polea"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Pull ups en máquina abierto", "Remo inclinado barra prono"] },
+                { name: "Triserie 1", type: "triserie", exercises: ["Pull over con polea", "Curl predicador dos manos en máquina", "Curl 21"] },
+                { name: "Core", type: "core", exercises: ["Crunch lateral con cuerda en polea", "Elevación de piernas colgando"] }
+              ]
+            },
+            4: {
+              title: "Glúteo + Femoral",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Peso muerto rumano con mancuernas", "Curl femoral sentado en máquina"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Good mornings con barra", "Curl femoral acostado en máquina"] },
+                { name: "Triserie 1", type: "triserie", exercises: ["Hip thrust/puente", "Aductor en máquina", "Abductor en máquina"] },
+                { name: "Core", type: "core", exercises: ["Russian twists", "Hollow hold (45s)"] }
+              ]
+            },
+            5: {
+              title: "Cuerpo Completo Metabólico",
+              blocks: [
+                { name: "Biserie 1", type: "biserie", exercises: ["Sentadilla hack", "Press de pecho inclinado con mancuernas"] },
+                { name: "Biserie 2", type: "biserie", exercises: ["Remo sentado con agarre v", "Peso muerto rumano con mancuernas"] },
+                { name: "Biserie 3", type: "biserie", exercises: ["Prensa pies juntos profunda", "Bench press inclinado con barra"] },
+                { name: "Triserie 1", type: "triserie", exercises: ["Desplantes en smith", "Extensión de tríceps con cuerda en polea", "Curl bíceps agarre martillo con mancuerna simultáneo"] },
+                { name: "Core", type: "core", exercises: ["Rollout", "Crunch con cuerda hincado en el piso"] }
+              ]
+            }
+          }
+        }
+      }
+    };
+
+    const MOTIVATIONAL_MESSAGES = [
+      "¡Sesión completada! Un paso más cerca de cerrar el año fuerte.",
+      "¡Excelente trabajo! La constancia de hoy construye el resultado de mañana.",
+      "¡Bien hecho! No todos los días hay la misma energía, pero cumpliste.",
+      "¡Brutal! Respira, hidrátate y recupera bien para la próxima sesión."
+    ];
+
+    /**
+     * =========================================================
+     * ESTADO Y PERSISTENCIA (localStorage)
+     * =========================================================
+     */
+    const STORAGE_KEY = 'the_last_push_tracker_v1';
+
+    function getDefaultState() {
+      return {
+        currentWeek: 1,
+        currentDay: 1,
+        compareMode: false,
+        modeByDay: {},       // { "1-1": "casa" | "gym" }
+        checked: {},         // { "1-1-casa-0-0": true }
+        notes: {},           // { "1-1-casa-0-0": "10kg c/u" }
+        completedDays: {},   // { "1-1": { mode: "casa", completedAt: "..." } }
+        streak: 0
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultState();
+        const parsed = JSON.parse(raw);
+        return { ...getDefaultState(), ...parsed };
+      } catch (e) {
+        return getDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('No se pudo guardar en localStorage:', e);
+      }
+    }
+
+    let state = loadState();
+
+    function getDayKey(w, d) { return `${w}-${d}`; }
+    function getSelectedMode(w, d) { return state.modeByDay[getDayKey(w, d)] || 'casa'; }
+
+    function recalculateStreak() {
+      let streak = 0;
+      const ordered = [];
+      for (let w = 1; w <= 4; w++) {
+        for (let d = 1; d <= 5; d++) {
+          ordered.push(getDayKey(w, d));
+        }
+      }
+      // Contar racha desde la última sesión completada hacia atrás
+      let lastIdx = -1;
+      for (let i = ordered.length - 1; i >= 0; i--) {
+        if (state.completedDays[ordered[i]]) { lastIdx = i; break; }
+      }
+      if (lastIdx === -1) { state.streak = 0; return; }
+      for (let i = lastIdx; i >= 0; i--) {
+        if (state.completedDays[ordered[i]]) streak++;
+        else break;
+      }
+      state.streak = streak;
+    }
+
+    function getNextIncompleteDay() {
+      for (let w = 1; w <= 4; w++) {
+        for (let d = 1; d <= 5; d++) {
+          if (!state.completedDays[getDayKey(w, d)]) return { week: w, day: d };
+        }
+      }
+      return { week: 4, day: 5 };
+    }
+
+    /**
+     * =========================================================
+     * UTILIDADES DE UI (Toast y Modal sin alert/confirm)
+     * =========================================================
+     */
+    let toastTimeout = null;
+    function showToast(text) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastText').textContent = text;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function openModal({ badge = 'Aviso', title, message, actions = [] }) {
+      const modal = document.getElementById('customModal');
+      document.getElementById('modalBadge').textContent = badge;
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalMessage').textContent = message;
+      const actionsEl = document.getElementById('modalActions');
+      actionsEl.innerHTML = '';
+      actions.forEach(a => {
+        const btn = document.createElement('button');
+        btn.className = a.className;
+        btn.textContent = a.label;
+        btn.onclick = () => {
+          closeModal();
+          if (a.onClick) a.onClick();
+        };
+        actionsEl.appendChild(btn);
+      });
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('customModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    /**
+     * =========================================================
+     * REFERENCIAS VISUALES, PATRONES DE MOVIMIENTO Y TIPS
+     * =========================================================
+     */
+    const PATTERN_META = {
+      empuje: {
+        label: 'Empuje',
+        badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/25',
+        icon: '💪',
+        svg: `
+          <svg class="w-36 h-32" viewBox="0 0 160 120" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="16" y1="100" x2="144" y2="100" class="text-white/15" stroke-width="2"/>
+            <!-- Línea de empuje -->
+            <path d="M80 28 V10" class="text-accent" stroke-width="2.5" stroke-dasharray="4 4"/>
+            <path d="M74 16 L80 9 L86 16" class="text-accent" stroke-width="2.5"/>
+            <!-- Torso y extremidades estilizadas -->
+            <circle cx="80" cy="40" r="9" class="text-gray-200"/>
+            <path d="M52 56 H108" class="text-gray-200"/>
+            <path d="M80 49 V82" class="text-gray-200"/>
+            <path d="M52 56 L42 36" class="text-accent"/>
+            <path d="M108 56 L118 36" class="text-accent"/>
+            <rect x="31" y="29" width="22" height="7" rx="3" class="text-accent" fill="#facc15" fill-opacity="0.25"/>
+            <rect x="107" y="29" width="22" height="7" rx="3" class="text-accent" fill="#facc15" fill-opacity="0.25"/>
+            <path d="M80 82 L68 98 M80 82 L92 98" class="text-gray-400"/>
+          </svg>
+        `,
+        tips: [
+          { k: 'Postura', v: 'Retrae suavemente las escápulas, mantén el abdomen firme y evita arquear en exceso la zona lumbar.' },
+          { k: 'Respiración', v: 'Inhala al bajar/controlar el peso y exhala con fuerza al empujar.' },
+          { k: 'Qué evitar', v: 'No rebotes en la parte baja ni abras los codos a 90° exactos (mantenlos a ~45°–60°).' }
+        ]
+      },
+      jalon: {
+        label: 'Jalón / Espalda',
+        badgeClass: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/25',
+        icon: '🔙',
+        svg: `
+          <svg class="w-36 h-32" viewBox="0 0 160 120" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="16" y1="100" x2="144" y2="100" class="text-white/15" stroke-width="2"/>
+            <!-- Flechas de tracción -->
+            <path d="M52 24 L68 48" class="text-accent" stroke-width="2.5" stroke-dasharray="4 4"/>
+            <path d="M108 24 L92 48" class="text-accent" stroke-width="2.5" stroke-dasharray="4 4"/>
+            <circle cx="80" cy="40" r="9" class="text-gray-200"/>
+            <path d="M62 56 H98" class="text-gray-200"/>
+            <path d="M80 49 V80" class="text-gray-200"/>
+            <path d="M62 56 L48 74 L60 80" class="text-accent"/>
+            <path d="M98 56 L112 74 L100 80" class="text-accent"/>
+            <line x1="36" y1="22" x2="124" y2="22" class="text-gray-400" stroke-width="3"/>
+            <path d="M80 80 L70 98 M80 80 L90 98" class="text-gray-400"/>
+          </svg>
+        `,
+        tips: [
+          { k: 'Postura', v: 'Pecho erguido y hombros lejos de las orejas. Inicia el movimiento juntando las escápulas.' },
+          { k: 'Respiración', v: 'Exhala al jalar hacia tu cuerpo e inhala mientras regresas con control.' },
+          { k: 'Qué evitar', v: 'No uses impulso ni balancees la espalda baja para completar la repetición.' }
+        ]
+      },
+      pierna: {
+        label: 'Pierna',
+        badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25',
+        icon: '🦵',
+        svg: `
+          <svg class="w-36 h-32" viewBox="0 0 160 120" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="16" y1="100" x2="144" y2="100" class="text-white/15" stroke-width="2"/>
+            <circle cx="84" cy="30" r="9" class="text-gray-200"/>
+            <path d="M82 39 L64 66" class="text-gray-200"/>
+            <path d="M82 44 L98 54" class="text-gray-400"/>
+            <path d="M64 66 L96 72 L84 98" class="text-accent" stroke-width="3.5"/>
+            <path d="M64 66 L54 78" class="text-accent" stroke-width="2" stroke-dasharray="3 3"/>
+            <path d="M76 98 H94" class="text-gray-200"/>
+          </svg>
+        `,
+        tips: [
+          { k: 'Postura', v: 'Espalda neutra, pecho arriba y rodillas alineadas en la dirección de la punta de tus pies.' },
+          { k: 'Respiración', v: 'Inhala antes de bajar, mantén tensión en el core y exhala al subir.' },
+          { k: 'Qué evitar', v: 'No dejes que las rodillas se colapsen hacia adentro ni levantes los talones del suelo.' }
+        ]
+      },
+      bisagra: {
+        label: 'Bisagra / Glúteo',
+        badgeClass: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/25',
+        icon: '🍑',
+        svg: `
+          <svg class="w-36 h-32" viewBox="0 0 160 120" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="16" y1="100" x2="144" y2="100" class="text-white/15" stroke-width="2"/>
+            <circle cx="106" cy="40" r="8" class="text-gray-200"/>
+            <path d="M99 45 L62 60" class="text-accent" stroke-width="3.5"/>
+            <path d="M62 60 L74 98" class="text-gray-200" stroke-width="3.5"/>
+            <path d="M94 49 L92 84" class="text-gray-400"/>
+            <circle cx="92" cy="88" r="5" class="text-accent" fill="#facc15" fill-opacity="0.3"/>
+            <!-- Flecha cadera atrás -->
+            <path d="M54 60 H36" class="text-accent" stroke-width="2.2" stroke-dasharray="3 3"/>
+            <path d="M41 55 L35 60 L41 65" class="text-accent" stroke-width="2.2"/>
+          </svg>
+        `,
+        tips: [
+          { k: 'Postura', v: 'Empuja la cadera hacia atrás manteniendo la columna completamente recta y la mirada neutra.' },
+          { k: 'Respiración', v: 'Inhala al llevar la cadera atrás y exhala apretando glúteos al extender arriba.' },
+          { k: 'Qué evitar', v: 'No redondees la espalda baja ni hiperextiendas el tronco al finalizar la subida.' }
+        ]
+      },
+      core: {
+        label: 'Core / Plancha',
+        badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/25',
+        icon: '🧘',
+        svg: `
+          <svg class="w-36 h-32" viewBox="0 0 160 120" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="14" y1="96" x2="146" y2="96" class="text-white/15" stroke-width="2"/>
+            <circle cx="122" cy="60" r="8" class="text-gray-200"/>
+            <path d="M114 64 L36 78" class="text-accent" stroke-width="3.5"/>
+            <path d="M112 65 L112 94 L126 94" class="text-gray-200"/>
+            <path d="M36 78 L30 94" class="text-gray-200"/>
+            <!-- Línea de estabilidad -->
+            <path d="M62 56 H92" class="text-sky-300" stroke-width="2" stroke-dasharray="3 3"/>
+          </svg>
+        `,
+        tips: [
+          { k: 'Postura', v: 'Contrae glúteos y abdomen (retroversión pélvica) formando una línea recta desde la cabeza hasta los talones.' },
+          { k: 'Respiración', v: 'Mantén una respiración corta y constante; no contengas el aire en ejercicios isométricos.' },
+          { k: 'Qué evitar', v: 'No dejes caer la cadera ni eleves demasiado el glúteo.' }
+        ]
+      },
+      cardio: {
+        label: 'Acondicionamiento',
+        badgeClass: 'bg-orange-500/15 text-orange-300 border-orange-500/25',
+        icon: '⚡',
+        svg: `
+          <svg class="w-36 h-32" viewBox="0 0 160 120" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="16" y1="100" x2="144" y2="100" class="text-white/15" stroke-width="2"/>
+            <circle cx="88" cy="26" r="8" class="text-gray-200"/>
+            <path d="M84 34 L76 62" class="text-gray-200"/>
+            <path d="M82 42 L104 34" class="text-accent"/>
+            <path d="M82 42 L58 50" class="text-accent"/>
+            <path d="M76 62 L102 74 L92 98" class="text-accent" stroke-width="3.2"/>
+            <path d="M76 62 L58 76 L46 68" class="text-gray-200"/>
+            <path d="M36 30 L50 30 M28 40 L44 40" class="text-orange-400" stroke-width="2" stroke-dasharray="3 3"/>
+          </svg>
+        `,
+        tips: [
+          { k: 'Postura', v: 'Mantén el torso ligeramente inclinado hacia adelante y aterriza suave sobre la parte media del pie.' },
+          { k: 'Respiración', v: 'Ritmo continuo y profundo para sostener la frecuencia cardíaca sin fatigarte rápido.' },
+          { k: 'Qué evitar', v: 'No sacrifiques la técnica ni golpees fuertemente con los talones.' }
+        ]
+      }
+    };
+
+    function detectPattern(name) {
+      const n = name.toLowerCase();
+      if (/high knees|escalón|step/.test(n)) return 'cardio';
+      if (/plancha|plank|hollow|crunch|rollout|russian|scissors|superman|encogimiento|elevación de piernas|bicicleta|v up/.test(n)) return 'core';
+      if (/peso muerto|puente|hip thrust|good morning|patada|abductor|aductor|femoral/.test(n)) return 'bisagra';
+      if (/sentadilla|desplante|prensa|extensión de cuádriceps|pantorrilla|gemelo/.test(n)) return 'pierna';
+      if (/remo|jalón|pull up|pull over|curl|martillo|predicador|spider|monkey/.test(n)) return 'jalon';
+      return 'empuje';
+    }
+
+    function openRefModal(exerciseName) {
+      const key = detectPattern(exerciseName);
+      const meta = PATTERN_META[key];
+      const encodedGoogle = encodeURIComponent(`ejercicio ${exerciseName}`);
+      const encodedYoutube = encodeURIComponent(`como hacer ${exerciseName} tecnica`);
+
+      const badgeEl = document.getElementById('refModalBadge');
+      badgeEl.className = `inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider border mb-1.5 ${meta.badgeClass}`;
+      badgeEl.textContent = `${meta.icon} ${meta.label}`;
+
+      document.getElementById('refModalTitle').textContent = exerciseName;
+      document.getElementById('refModalSvg').innerHTML = meta.svg;
+      document.getElementById('refModalTips').innerHTML = meta.tips.map(t => `
+        <div class="flex items-start gap-2">
+          <span class="text-accent font-black">•</span>
+          <span><strong class="text-white">${t.k}:</strong> ${t.v}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('refModalGoogle').href = `https://www.google.com/search?tbm=isch&q=${encodedGoogle}`;
+      document.getElementById('refModalYoutube').href = `https://www.youtube.com/results?search_query=${encodedYoutube}`;
+
+      const modal = document.getElementById('refModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeRefModal() {
+      const modal = document.getElementById('refModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    /**
+     * =========================================================
+     * TEMPORIZADOR INTEGRADO (Tone.js)
+     * =========================================================
+     */
+    let timerSeconds = 90;
+    let timerInitial = 90;
+    let timerInterval = null;
+    let timerRunning = false;
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function playTimerBeep() {
+      try {
+        if (typeof Tone !== 'undefined') {
+          const synth = new Tone.Synth({
+            oscillator: { type: 'sine' },
+            envelope: { attack: 0.02, decay: 0.25, sustain: 0.1, release: 0.4 }
+          }).toDestination();
+          synth.triggerAttackRelease('A5', '0.25');
+          setTimeout(() => synth.triggerAttackRelease('C6', '0.35'), 220);
+        }
+      } catch (e) {
+        // Silencioso si el navegador bloquea audio
+      }
+    }
+
+    function updateTimerUI() {
+      document.getElementById('timerDisplay').textContent = formatTime(timerSeconds);
+      const playIcon = document.getElementById('timerIconPlay');
+      const pauseIcon = document.getElementById('timerIconPause');
+      if (timerRunning) {
+        playIcon.classList.add('hidden');
+        pauseIcon.classList.remove('hidden');
+      } else {
+        playIcon.classList.remove('hidden');
+        pauseIcon.classList.add('hidden');
+      }
+    }
+
+    function startTimerPreset(sec, label = 'Descanso', autoStart = true) {
+      clearInterval(timerInterval);
+      timerRunning = false;
+      timerInitial = sec;
+      timerSeconds = sec;
+      document.getElementById('timerLabel').textContent = label;
+      if (autoStart) {
+        toggleTimer();
+      } else {
+        updateTimerUI();
+      }
+    }
+
+    function toggleTimer() {
+      if (timerRunning) {
+        clearInterval(timerInterval);
+        timerRunning = false;
+        document.getElementById('timerLabel').textContent = 'En pausa';
+        updateTimerUI();
+      } else {
+        if (timerSeconds <= 0) timerSeconds = timerInitial;
+        timerRunning = true;
+        updateTimerUI();
+        timerInterval = setInterval(() => {
+          timerSeconds--;
+          if (timerSeconds <= 0) {
+            timerSeconds = 0;
+            clearInterval(timerInterval);
+            timerRunning = false;
+            document.getElementById('timerLabel').textContent = '¡Tiempo cumplido!';
+            updateTimerUI();
+            playTimerBeep();
+            showToast('⏰ ¡Tiempo cumplido!');
+          } else {
+            updateTimerUI();
+          }
+        }, 1000);
+      }
+    }
+
+    function renderTimerPresets() {
+      const container = document.getElementById('timerPresets');
+      const mode = getSelectedMode(state.currentWeek, Math.min(state.currentDay, 5));
+      const weekData = PROGRAM_DATA[state.currentWeek][mode];
+      const presets = [
+        { sec: weekData.isoSec, label: `Iso ${weekData.isoSec}s`, tag: 'Isométrico' },
+        { sec: weekData.restSec, label: `Desc ${weekData.restSec}s`, tag: 'Descanso' },
+        { sec: 60, label: '60s', tag: 'Descanso 60s' },
+        { sec: 90, label: '90s', tag: 'Descanso 90s' }
+      ];
+      // Evitar duplicados
+      const seen = new Set();
+      const unique = presets.filter(p => {
+        if (seen.has(p.sec)) return false;
+        seen.add(p.sec);
+        return true;
+      });
+      container.innerHTML = unique.map(p => `
+        <button onclick="startTimerPreset(${p.sec}, '${p.tag}', true)" class="shrink-0 px-3 py-1.5 rounded-xl bg-surfaceLight hover:bg-accent hover:text-base text-gray-200 text-xs font-bold border border-white/5 transition active:scale-95">
+          ${p.label}
+        </button>
+      `).join('');
+    }
+
+    /**
+     * =========================================================
+     * RENDERIZADO DE LA INTERFAZ
+     * =========================================================
+     */
+    function updateHeaderStats() {
+      const totalCompleted = Object.keys(state.completedDays).length;
+      const pct = Math.round((totalCompleted / 20) * 100);
+      recalculateStreak();
+      document.getElementById('statCompleted').textContent = totalCompleted;
+      document.getElementById('statPercent').textContent = pct;
+      document.getElementById('progressBar').style.width = `${pct}%`;
+      document.getElementById('statStreak').textContent = state.streak;
+      document.getElementById('statCurWeek').textContent = state.currentWeek;
+      document.getElementById('statCurDay').textContent = state.currentDay;
+    }
+
+    function renderWeekSelector() {
+      const el = document.getElementById('weekSelector');
+      let html = '';
+      for (let w = 1; w <= 4; w++) {
+        const active = state.currentWeek === w;
+        let doneInWeek = 0;
+        for (let d = 1; d <= 5; d++) if (state.completedDays[getDayKey(w, d)]) doneInWeek++;
+        html += `
+          <button onclick="selectWeek(${w})" class="rounded-2xl py-2.5 px-2 sm:px-3 text-center transition border ${
+            active
+              ? 'bg-accent text-base border-accent font-extrabold shadow-lg shadow-accent/15'
+              : 'bg-surface text-gray-300 border-white/5 hover:border-white/15 font-semibold'
+          }">
+            <div class="text-xs sm:text-sm leading-tight">Sem ${w}</div>
+            <div class="text-[10px] mt-0.5 ${active ? 'text-base/80' : 'text-gray-500'}">${doneInWeek}/5 días</div>
+          </button>
+        `;
+      }
+      el.innerHTML = html;
+    }
+
+    function renderDaySelector() {
+      const el = document.getElementById('daySelector');
+      let html = '';
+      for (let d = 1; d <= 7; d++) {
+        const isRest = d >= 6;
+        const active = state.currentDay === d;
+        const completed = !isRest && !!state.completedDays[getDayKey(state.currentWeek, d)];
+        const modeDone = completed ? state.completedDays[getDayKey(state.currentWeek, d)].mode : null;
+        html += `
+          <button onclick="selectDay(${d})" class="shrink-0 min-w-[78px] sm:min-w-[96px] flex-1 rounded-2xl py-2.5 px-3 text-center transition border relative ${
+            active
+              ? 'bg-surfaceLight text-white border-accent shadow-lg shadow-accent/10'
+              : 'bg-surface text-gray-400 border-white/5 hover:border-white/15'
+          }">
+            <div class="text-[11px] uppercase tracking-wider font-bold ${active ? 'text-accent' : ''}">Día ${d}</div>
+            <div class="text-[10px] mt-0.5 truncate font-medium ${isRest ? 'text-emerald-400' : (completed ? 'text-accent' : 'text-gray-500')}">
+              ${isRest ? 'Descanso' : (completed ? `✓ ${modeDone.toUpperCase()}` : 'Entreno')}
+            </div>
+          </button>
+        `;
+      }
+      el.innerHTML = html;
+    }
+
+    function renderBlockBadge(type) {
+      if (type === 'biserie') return `<span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-lg bg-accent/15 text-accent border border-accent/25">Biserie</span>`;
+      if (type === 'triserie') return `<span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-lg bg-orange-500/15 text-orange-300 border border-orange-500/25">Triserie</span>`;
+      return `<span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/25">Core</span>`;
+    }
+
+    function renderExerciseList(w, d, mode, compact = false) {
+      const data = PROGRAM_DATA[w][mode];
+      const dayData = data.days[d];
+      return dayData.blocks.map((block, bIdx) => `
+        <div class="bg-surface border border-white/5 rounded-3xl p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-3 pb-2.5 border-b border-white/5">
+            <div class="flex items-center gap-2">
+              <h3 class="font-extrabold text-white text-sm sm:text-base">${block.name}</h3>
+              ${renderBlockBadge(block.type)}
+            </div>
+            <button onclick="startTimerPreset(${block.type === 'core' ? data.isoSec : data.restSec}, '${block.type === 'core' ? 'Isométrico' : 'Descanso'}', true)"
+              class="text-[11px] font-bold text-gray-300 hover:text-accent bg-surfaceLight px-2.5 py-1 rounded-xl border border-white/5 transition">
+              ⏱ ${block.type === 'core' ? data.isoSec + 's iso' : data.restSec + 's desc'}
+            </button>
+          </div>
+          <div class="space-y-3">
+            ${block.exercises.map((ex, eIdx) => {
+              const exKey = `${w}-${d}-${mode}-${bIdx}-${eIdx}`;
+              const isChecked = !!state.checked[exKey];
+              const noteVal = (state.notes[exKey] || '').replace(/"/g, '&quot;');
+              const isIso = /segundos|hold|plancha|\(\d+s\)/i.test(ex);
+              const pattern = PATTERN_META[detectPattern(ex)];
+              const safeEx = ex.replace(/'/g, "\\'");
+              return `
+                <div class="rounded-2xl p-3 border transition ${isChecked ? 'bg-accent/5 border-accent/30' : 'bg-base/70 border-white/5 hover:border-white/10'}">
+                  <div class="flex items-start gap-3">
+                    <label class="relative flex items-center cursor-pointer mt-0.5 shrink-0">
+                      <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleExercise('${exKey}')" class="sr-only peer" />
+                      <div class="w-6 h-6 rounded-lg border-2 border-gray-600 peer-checked:bg-accent peer-checked:border-accent flex items-center justify-center transition">
+                        <svg class="w-4 h-4 text-base ${isChecked ? 'opacity-100' : 'opacity-0'}" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                      </div>
+                    </label>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-2 min-w-0">
+                          <span class="text-sm sm:text-[15px] font-semibold leading-snug ${isChecked ? 'line-through text-gray-500' : 'text-gray-100'}">${ex}</span>
+                          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${pattern.badgeClass}">${pattern.icon} ${pattern.label}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                          <button type="button" onclick="openRefModal('${safeEx}')" class="inline-flex items-center gap-1 text-[11px] font-bold text-gray-300 hover:text-accent bg-surfaceLight hover:bg-white/10 px-2 py-0.5 rounded-lg border border-white/5 transition" title="Ver guía visual, imagen y video">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                            Ver referencia
+                          </button>
+                          ${isIso ? `<button type="button" onclick="startTimerPreset(${data.isoSec}, 'Isométrico', true)" class="text-[11px] font-bold text-accent bg-accent/10 hover:bg-accent/20 px-2 py-0.5 rounded-lg transition">Iniciar ${data.isoSec}s</button>` : ''}
+                        </div>
+                      </div>
+                      ${!compact ? `
+                        <input type="text" value="${noteVal}" oninput="saveNote('${exKey}', this.value)"
+                          placeholder="Peso / mancuernas / liga / notas..."
+                          class="mt-2 w-full bg-surface text-xs text-gray-200 placeholder-gray-500 rounded-xl px-3 py-2 border border-white/5 focus:outline-none focus:border-accent/50 transition" />
+                      ` : ''}
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderMainContent() {
+      const container = document.getElementById('mainContent');
+      const w = state.currentWeek;
+      const d = state.currentDay;
+
+      // Días 6 y 7: Recuperación
+      if (d >= 6) {
+        container.innerHTML = `
+          <div class="bg-surface border border-white/5 rounded-3xl p-8 sm:p-10 text-center">
+            <div class="w-16 h-16 mx-auto rounded-3xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-3xl mb-4">
+              🌿
+            </div>
+            <span class="inline-flex px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 mb-3">
+              Semana ${w} • Día ${d}
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-black text-white mb-2">Recuperación y Descanso</h2>
+            <p class="text-sm sm:text-base text-gray-400 max-w-md mx-auto leading-relaxed mb-6">
+              Recuperación activa, caminata suave o descanso completo. El descanso también forma parte del progreso.
+            </p>
+            <div class="flex flex-wrap justify-center gap-3">
+              <button onclick="selectDay(${d === 6 ? 7 : 1}, ${d === 7 && w < 4 ? w + 1 : w})" class="px-5 py-3 rounded-2xl bg-accent text-base font-extrabold text-sm hover:bg-accentDark transition active:scale-95">
+                ${d === 6 ? 'Ver Día 7' : (w < 4 ? `Ir a Semana ${w + 1} • Día 1` : 'Volver a Semana 1')}
+              </button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const mode = getSelectedMode(w, d);
+      const data = PROGRAM_DATA[w][mode];
+      const dayData = data.days[d];
+      const dayKey = getDayKey(w, d);
+      const isCompleted = !!state.completedDays[dayKey];
+
+      // Calcular progreso de ejercicios del día
+      let totalEx = 0, doneEx = 0;
+      dayData.blocks.forEach((b, bIdx) => {
+        b.exercises.forEach((_, eIdx) => {
+          totalEx++;
+          if (state.checked[`${w}-${d}-${mode}-${bIdx}-${eIdx}`]) doneEx++;
+        });
+      });
+
+      const compareHtml = state.compareMode ? `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-5">
+          <div>
+            <div class="flex items-center justify-between mb-2 px-1">
+              <h3 class="text-sm font-black uppercase tracking-wider text-accent">🏠 Opción CASA</h3>
+              <button onclick="setMode('casa', true)" class="text-xs font-bold px-3 py-1 rounded-xl bg-accent text-base">Elegir CASA</button>
+            </div>
+            <div class="space-y-3">${renderExerciseList(w, d, 'casa', true)}</div>
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-2 px-1">
+              <h3 class="text-sm font-black uppercase tracking-wider text-accent">🏋️ Opción GYM</h3>
+              <button onclick="setMode('gym', true)" class="text-xs font-bold px-3 py-1 rounded-xl bg-accent text-base">Elegir GYM</button>
+            </div>
+            <div class="space-y-3">${renderExerciseList(w, d, 'gym', true)}</div>
+          </div>
+        </div>
+      ` : `
+        <div class="space-y-4 mb-6">
+          ${renderExerciseList(w, d, mode, false)}
+        </div>
+      `;
+
+      container.innerHTML = `
+        <!-- SWITCH CASA vs GYM + COMPARATIVA -->
+        <div class="bg-surface border border-white/5 rounded-3xl p-4 sm:p-5 mb-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <div class="text-xs font-bold uppercase tracking-wider text-gray-400">Semana ${w} • Día ${d}</div>
+              <h2 class="text-xl sm:text-2xl font-black text-white">${dayData.title}</h2>
+              <p class="text-xs text-gray-400 mt-0.5">"${data.theme}" ${mode === 'gym' ? `• Nivel ${data.level}` : ''}</p>
+            </div>
+            <button onclick="toggleCompareMode()" class="self-start sm:self-center px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
+              state.compareMode
+                ? 'bg-accent/15 text-accent border-accent/40'
+                : 'bg-surfaceLight text-gray-200 border-white/10 hover:border-white/25'
+            }">
+              ${state.compareMode ? '✕ Cerrar comparativa' : '⇄ Ver lado a lado'}
+            </button>
+          </div>
+
+          <!-- INTERRUPTOR PRINCIPAL GRANDE -->
+          <div class="grid grid-cols-2 gap-2 p-1.5 bg-base rounded-2xl border border-white/5">
+            <button onclick="setMode('casa')" class="py-3 px-4 rounded-xl text-sm font-black transition flex items-center justify-center gap-2 ${
+              mode === 'casa' && !state.compareMode
+                ? 'bg-accent text-base shadow-lg shadow-accent/15'
+                : 'text-gray-400 hover:text-white'
+            }">
+              <span>🏠</span> OPCIÓN CASA
+            </button>
+            <button onclick="setMode('gym')" class="py-3 px-4 rounded-xl text-sm font-black transition flex items-center justify-center gap-2 ${
+              mode === 'gym' && !state.compareMode
+                ? 'bg-accent text-base shadow-lg shadow-accent/15'
+                : 'text-gray-400 hover:text-white'
+            }">
+              <span>🏋️</span> OPCIÓN GYM
+            </button>
+          </div>
+        </div>
+
+        <!-- TARJETA DE PROGRAMACIÓN SEMANAL AUTOMÁTICA -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+          <div class="bg-surface border border-white/5 rounded-2xl p-3.5 text-center">
+            <div class="text-[10px] uppercase tracking-wider text-gray-400 font-bold">Series</div>
+            <div class="text-2xl font-black text-white mt-0.5">${data.series}</div>
+          </div>
+          <div class="bg-surface border border-white/5 rounded-2xl p-3.5 text-center">
+            <div class="text-[10px] uppercase tracking-wider text-gray-400 font-bold">Repeticiones</div>
+            <div class="text-2xl font-black text-white mt-0.5">${data.reps}</div>
+          </div>
+          <div class="bg-surface border border-white/5 rounded-2xl p-3.5 text-center">
+            <div class="text-[10px] uppercase tracking-wider text-gray-400 font-bold">Descanso</div>
+            <div class="text-2xl font-black text-accent mt-0.5">${data.restLabel}</div>
+          </div>
+          <div class="bg-surface border border-white/5 rounded-2xl p-3.5 text-center">
+            <div class="text-[10px] uppercase tracking-wider text-gray-400 font-bold">Isométricos</div>
+            <div class="text-2xl font-black text-sky-300 mt-0.5">${data.isoSec}s</div>
+          </div>
+        </div>
+
+        <!-- BARRA DE CHECKLIST DEL DÍA -->
+        ${!state.compareMode ? `
+          <div class="flex items-center justify-between text-xs text-gray-400 mb-3 px-1">
+            <span>Checklist de la sesión (${mode.toUpperCase()})</span>
+            <span class="font-bold text-gray-200">${doneEx} / ${totalEx} ejercicios</span>
+          </div>
+        ` : ''}
+
+        <!-- LISTA DE EJERCICIOS O COMPARATIVA -->
+        ${compareHtml}
+
+        <!-- BOTÓN COMPLETAR SESIÓN -->
+        <div class="bg-surface border border-white/5 rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="text-sm font-extrabold text-white">
+              ${isCompleted ? `✅ Sesión completada en modo ${state.completedDays[dayKey].mode.toUpperCase()}` : '¿Terminaste tu entrenamiento de hoy?'}
+            </div>
+            <p class="text-xs text-gray-400 mt-0.5">
+              ${isCompleted ? 'Puedes cambiar de modalidad o avanzar al siguiente día.' : `Se guardará como completado con la opción ${mode.toUpperCase()}.`}
+            </p>
+          </div>
+          <button onclick="completeCurrentSession()" class="px-6 py-3.5 rounded-2xl font-black text-sm transition active:scale-95 shrink-0 ${
+            isCompleted
+              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30'
+              : 'bg-accent text-base hover:bg-accentDark shadow-xl shadow-accent/15'
+          }">
+            ${isCompleted ? 'Desmarcar sesión' : '✓ Completar Sesión'}
+          </button>
+        </div>
+      `;
+    }
+
+    function renderAll() {
+      updateHeaderStats();
+      renderWeekSelector();
+      renderDaySelector();
+      renderTimerPresets();
+      renderMainContent();
+    }
+
+    /**
+     * =========================================================
+     * ACCIONES DEL USUARIO
+     * =========================================================
+     */
+    function selectWeek(w) {
+      state.currentWeek = w;
+      state.compareMode = false;
+      saveState();
+      renderAll();
+    }
+
+    function selectDay(d, wOverride = null) {
+      if (wOverride !== null) state.currentWeek = wOverride;
+      state.currentDay = d;
+      state.compareMode = false;
+      saveState();
+      renderAll();
+    }
+
+    function setMode(mode, closeCompare = false) {
+      state.modeByDay[getDayKey(state.currentWeek, state.currentDay)] = mode;
+      if (closeCompare) state.compareMode = false;
+      saveState();
+      const weekData = PROGRAM_DATA[state.currentWeek][mode];
+      startTimerPreset(weekData.restSec, 'Descanso', false);
+      renderAll();
+      showToast(`Modalidad: ${mode.toUpperCase()}`);
+    }
+
+    function toggleCompareMode() {
+      state.compareMode = !state.compareMode;
+      renderAll();
+    }
+
+    function toggleExercise(key) {
+      state.checked[key] = !state.checked[key];
+      saveState();
+      renderMainContent();
+    }
+
+    function saveNote(key, val) {
+      state.notes[key] = val;
+      saveState();
+    }
+
+    function completeCurrentSession() {
+      const w = state.currentWeek;
+      const d = state.currentDay;
+      const key = getDayKey(w, d);
+      const mode = getSelectedMode(w, d);
+
+      if (state.completedDays[key]) {
+        delete state.completedDays[key];
+        saveState();
+        renderAll();
+        showToast('Sesión desmarcada');
+        return;
+      }
+
+      state.completedDays[key] = {
+        mode,
+        completedAt: new Date().toISOString()
+      };
+      saveState();
+      renderAll();
+
+      const msg = MOTIVATIONAL_MESSAGES[Math.floor(Math.random() * MOTIVATIONAL_MESSAGES.length)];
+      const next = d < 5 ? { week: w, day: d + 1 } : (w < 4 ? { week: w + 1, day: 1 } : null);
+
+      openModal({
+        badge: `Semana ${w} • Día ${d} (${mode.toUpperCase()})`,
+        title: '¡Sesión Completada! 🎉',
+        message: msg,
+        actions: next ? [
+          { label: 'Quedarme aquí', className: 'px-4 py-2 rounded-xl bg-surfaceLight text-gray-300 text-xs font-bold hover:bg-white/10' },
+          {
+            label: `Ir a Sem ${next.week} • Día ${next.day}`,
+            className: 'px-4 py-2 rounded-xl bg-accent text-base text-xs font-black hover:bg-accentDark',
+            onClick: () => selectDay(next.day, next.week)
+          }
+        ] : [
+          { label: '¡Reto finalizado!', className: 'px-4 py-2 rounded-xl bg-accent text-base text-xs font-black' }
+        ]
+      });
+    }
+
+    // Botones del header
+    document.getElementById('btnGoToday').addEventListener('click', () => {
+      const next = getNextIncompleteDay();
+      selectDay(next.day, next.week);
+      showToast(`Ir a Semana ${next.week} • Día ${next.day}`);
+    });
+
+    document.getElementById('btnExport').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `the-last-push-respaldo-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Respaldo JSON descargado');
+    });
+
+    document.getElementById('btnReset').addEventListener('click', () => {
+      openModal({
+        badge: 'Confirmación',
+        title: '¿Reiniciar todo el progreso?',
+        message: 'Se borrarán las sesiones completadas, ejercicios marcados, notas y preferencias de Casa/Gym guardadas en este navegador.',
+        actions: [
+          { label: 'Cancelar', className: 'px-4 py-2 rounded-xl bg-surfaceLight text-gray-300 text-xs font-bold hover:bg-white/10' },
+          {
+            label: 'Sí, reiniciar',
+            className: 'px-4 py-2 rounded-xl bg-red-500 text-white text-xs font-bold hover:bg-red-600',
+            onClick: () => {
+              state = getDefaultState();
+              saveState();
+              renderAll();
+              showToast('Progreso reiniciado');
+            }
+          }
+        ]
+      });
+    });
+
+    // Eventos del temporizador
+    document.getElementById('timerToggleBtn').addEventListener('click', toggleTimer);
+    document.getElementById('timerResetBtn').addEventListener('click', () => {
+      clearInterval(timerInterval);
+      timerRunning = false;
+      timerSeconds = timerInitial;
+      document.getElementById('timerLabel').textContent = 'Temporizador listo';
+      updateTimerUI();
+    });
+
+    // Inicialización
+    window.addEventListener('DOMContentLoaded', () => {
+      const initialMode = getSelectedMode(state.currentWeek, Math.min(state.currentDay, 5));
+      const initialRest = PROGRAM_DATA[state.currentWeek][initialMode].restSec;
+      timerInitial = initialRest;
+      timerSeconds = initialRest;
+      updateTimerUI();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
