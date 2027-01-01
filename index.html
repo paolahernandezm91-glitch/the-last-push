@@ -965,11 +965,123 @@
       const n = name.toLowerCase();
       if (/high knees|escalón|step/.test(n)) return 'cardio';
       if (/plancha|plank|hollow|crunch|rollout|russian|scissors|superman|encogimiento|elevación de piernas|bicicleta|v up/.test(n)) return 'core';
-          <button onclick="startTimerPreset(${weekData.restSec}, 'Descanso', true)" class="shrink-0 px-3 py-1.5 rounded-xl bg-surfaceLight hover:bg-accent hover:text-base text-gray-200 text-xs font-bold border border-white/5 transition active:scale-95">
+      if (/peso muerto|hip thrust|puente|good morning|patada|abductor|aductor|glúteo|femoral/.test(n)) return 'bisagra';
+      if (/sentadilla|desplante|prensa|cuádriceps|pantorrilla|gemelo|lunge/.test(n)) return 'pierna';
+      if (/remo|jalón|pull|curl|martillo|bíceps|espalda/.test(n)) return 'jalon';
+      return 'empuje';
+    }
+
+    function openRefModal(exerciseName) {
+      const patternKey = detectPattern(exerciseName);
+      const pattern = PATTERN_META[patternKey];
+      document.getElementById('refModalBadge').textContent = `${pattern.icon} ${pattern.label}`;
+      document.getElementById('refModalBadge').className = `inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider border mb-1.5 ${pattern.badgeClass}`;
+      document.getElementById('refModalTitle').textContent = exerciseName;
+      document.getElementById('refModalSvg').innerHTML = pattern.svg;
+      document.getElementById('refModalTips').innerHTML = pattern.tips
+        .map(t => `<p><strong class="text-white">${t.k}:</strong> ${t.v}</p>`)
+        .join('');
+      const q = encodeURIComponent(`${exerciseName} ejercicio tecnica correcta`);
+      document.getElementById('refModalGoogle').href = `https://www.google.com/search?tbm=isch&q=${q}`;
+      document.getElementById('refModalYoutube').href = `https://www.youtube.com/results?search_query=${q}`;
+      const modal = document.getElementById('refModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeRefModal() {
+      const modal = document.getElementById('refModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    /**
+     * =========================================================
+     * TEMPORIZADOR FLOTANTE + PRESETS SEMANALES
+     * =========================================================
+     */
+    let timerInterval = null;
+    let timerSeconds = 90;
+    let timerInitial = 90;
+    let timerRunning = false;
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60).toString().padStart(2, '0');
+      const s = (sec % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function updateTimerUI() {
+      document.getElementById('timerDisplay').textContent = formatTime(timerSeconds);
+      document.getElementById('timerIconPlay').classList.toggle('hidden', timerRunning);
+      document.getElementById('timerIconPause').classList.toggle('hidden', !timerRunning);
+    }
+
+    function playTimerBeep() {
+      try {
+        if (typeof Tone !== 'undefined') {
+          const synth = new Tone.Synth().toDestination();
+          synth.triggerAttackRelease('C5', '8n');
+          setTimeout(() => synth.triggerAttackRelease('E5', '8n'), 180);
+        }
+      } catch (e) {
+        // Silencioso si el navegador bloquea el audio
+      }
+    }
+
+    function toggleTimer() {
+      if (timerRunning) {
+        clearInterval(timerInterval);
+        timerRunning = false;
+        document.getElementById('timerLabel').textContent = 'Temporizador en pausa';
+        updateTimerUI();
+        return;
+      }
+      if (timerSeconds <= 0) timerSeconds = timerInitial;
+      timerRunning = true;
+      document.getElementById('timerLabel').textContent = 'En marcha...';
+      updateTimerUI();
+      timerInterval = setInterval(() => {
+        timerSeconds--;
+        if (timerSeconds <= 0) {
+          timerSeconds = 0;
+          clearInterval(timerInterval);
+          timerRunning = false;
+          document.getElementById('timerLabel').textContent = '¡Tiempo terminado!';
+          playTimerBeep();
+          showToast('⏰ ¡Tiempo terminado!');
+        }
+        updateTimerUI();
+      }, 1000);
+    }
+
+    function startTimerPreset(seconds, label = 'Descanso', autoStart = false) {
+      clearInterval(timerInterval);
+      timerRunning = false;
+      timerInitial = seconds;
+      timerSeconds = seconds;
+      document.getElementById('timerLabel').textContent = label;
+      updateTimerUI();
+      if (autoStart) toggleTimer();
+    }
+
+    function renderTimerPresets() {
+      const container = document.getElementById('timerPresets');
+      if (!container) return;
+      const mode = getSelectedMode(state.currentWeek, Math.min(state.currentDay, 5));
+      const weekData = PROGRAM_DATA[state.currentWeek][mode];
+      const presets = [
+        { label: `Desc ${weekData.restSec}s`, sec: weekData.restSec, name: 'Descanso' },
+        { label: `Iso ${weekData.isoSec}s`, sec: weekData.isoSec, name: 'Isométrico' },
+        { label: '30s', sec: 30, name: '30s' },
+        { label: '60s', sec: 60, name: '60s' },
+        { label: '90s', sec: 90, name: '90s' }
+      ];
+      container.innerHTML = presets.map(p => `
+        <button onclick="startTimerPreset(${p.sec}, '${p.name}', true)" class="shrink-0 px-3 py-1.5 rounded-xl bg-surfaceLight hover:bg-accent hover:text-base text-gray-200 text-xs font-bold border border-white/5 transition active:scale-95">
           ${p.label}
         </button>
-      `).join('');
-      container.innerHTML += `
+      `).join('') + `
         <button onclick="startTimerPreset(600, 'Abs 10 min', true)" class="shrink-0 px-3 py-1.5 rounded-xl bg-pink-500/20 hover:bg-pink-500 hover:text-white text-pink-200 text-xs font-bold border border-pink-500/30 transition active:scale-95">
           🔥 Abs 10m
         </button>
